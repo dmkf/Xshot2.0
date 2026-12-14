@@ -8,6 +8,8 @@
     <string>Xshot</string>
     <key>CFBundleIdentifier</key>
     <string>com.xshot.native</string>
+    <key>CFBundleIconFile</key>
+    <string>Xshot</string>
     <key>CFBundleInfoDictionaryVersion</key>
     <string>6.0</string>
     <key>CFBundleName</key>

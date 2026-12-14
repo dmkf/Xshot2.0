@@ -19,8 +19,9 @@ if [[ "$SIGN_IDENTITY" == "-" ]]; then
     echo "Warning: ad-hoc signing changes the app identity on each build and can reset screen recording authorization." >&2
     echo "Set XSHOT_SIGN_IDENTITY to a stable code-signing identity to avoid this." >&2
 fi
-mkdir -p "$APP/Contents/MacOS"
+mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN_DIR/Xshot" "$APP/Contents/MacOS/Xshot"
 cp "$ROOT/Resources/Info.plist" "$APP/Contents/Info.plist"
+cp "$ROOT/Resources/Xshot.icns" "$APP/Contents/Resources/Xshot.icns"
 codesign --force --sign "$SIGN_IDENTITY" "$APP"
 echo "Built: $APP"

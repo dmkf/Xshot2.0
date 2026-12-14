@@ -35,9 +35,10 @@ if [[ "$SIGN_IDENTITY" == "-" ]]; then
 fi
 
 rm -rf "$APP" "$STAGING" "$DMG"
-mkdir -p "$APP/Contents/MacOS" "$STAGING"
+mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources" "$STAGING"
 cp "$BIN_DIR/Xshot" "$APP/Contents/MacOS/Xshot"
 cp "$ROOT/Resources/Info.plist" "$APP/Contents/Info.plist"
+cp "$ROOT/Resources/Xshot.icns" "$APP/Contents/Resources/Xshot.icns"
 codesign --force --sign "$SIGN_IDENTITY" "$APP"
 codesign --verify --strict --deep "$APP"
 

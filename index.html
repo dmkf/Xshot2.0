@@ -1,0 +1,617 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Xshot — 截图与录屏交互原型</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #1c293c;
+      --muted: #788698;
+      --blue: #386ff4;
+      --blue-light: #eaf0ff;
+      --line: #e7ebf1;
+      --canvas: #f4f6f9;
+      --sidebar: #f8fafc;
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+      font-synthesis: none;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; color: var(--ink); background: #e8edf4; font-size: 14px; }
+    button, input, select { font: inherit; }
+    button { cursor: pointer; }
+    button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px solid #9bb8ff; outline-offset: 2px; }
+    button:disabled { cursor: not-allowed; opacity: .4; }
+    svg.icon { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+    .app { display: flex; min-height: 100vh; max-width: 1720px; margin: auto; background: white; box-shadow: 0 0 60px #7184a21c; }
+    .sidebar { width: 222px; flex: none; padding: 30px 16px 22px; background: var(--sidebar); border-right: 1px solid var(--line); display: flex; flex-direction: column; }
+    .brand { display: flex; align-items: center; gap: 10px; padding: 1px 10px 38px; font-size: 21px; font-weight: 750; letter-spacing: -.8px; }
+    .brand-mark { display: grid; place-items: center; width: 34px; height: 34px; background: var(--blue); color: white; border-radius: 10px; box-shadow: 0 5px 10px #386ff433; }
+    .brand-mark svg { width: 20px; height: 20px; }
+    .nav-label { padding: 0 12px; margin: 0 0 9px; color: #a0abba; font-size: 11px; font-weight: 650; letter-spacing: .06em; }
+    .nav { display: grid; gap: 4px; }
+    .nav button { display: flex; align-items: center; gap: 11px; border: 0; background: transparent; color: #69788b; border-radius: 9px; padding: 11px 12px; text-align: left; font-weight: 550; }
+    .nav button:hover { background: #edf1f7; }
+    .nav button.active { background: #e7edfb; color: #3165db; font-weight: 700; }
+    .sidebar-bottom { margin-top: auto; padding: 18px 11px 0; color: #94a0ae; font-size: 11px; line-height: 1.7; }
+    .sidebar-bottom strong { display: block; color: #67778a; font-size: 12px; }
+    .content { flex: 1; min-width: 0; }
+    .topbar { height: 74px; border-bottom: 1px solid var(--line); display: flex; align-items: center; justify-content: space-between; padding: 0 42px; }
+    .crumb { color: #9aa6b5; font-size: 13px; }
+    .crumb strong { color: #3c4c60; font-weight: 650; }
+    .top-right { display: flex; align-items: center; gap: 13px; color: #8794a4; font-size: 12px; }
+    .demo-pill { border: 1px solid #dfe6f1; border-radius: 20px; padding: 6px 10px; color: #6c7e95; background: #fafbfd; }
+    .avatar { width: 30px; height: 30px; border-radius: 50%; background: #dce7fc; color: #5477bc; display: grid; place-items: center; font-weight: 700; }
+    main { max-width: 1390px; margin: auto; padding: 38px 42px 46px; }
+    .view { display: none; }
+    .view.active { display: block; }
+    .page-heading { display: flex; justify-content: space-between; align-items: flex-end; gap: 20px; margin-bottom: 26px; }
+    h1 { margin: 0 0 8px; font-size: 27px; letter-spacing: -.9px; line-height: 1.2; }
+    .lead { margin: 0; color: var(--muted); line-height: 1.6; font-size: 13px; }
+    .shortcut { display: flex; align-items: center; gap: 7px; color: #8592a2; font-size: 12px; white-space: nowrap; }
+    kbd { display: inline-grid; place-items: center; min-width: 26px; height: 25px; padding: 0 6px; border: 1px solid #e2e8f0; border-bottom-width: 2px; border-radius: 5px; background: white; color: #55667b; font-family: inherit; font-size: 12px; }
+    .work-grid { display: grid; grid-template-columns: minmax(0, 1fr) 252px; gap: 22px; align-items: start; }
+    .workspace { min-width: 0; }
+    .stage-frame { border: 1px solid #dce3ed; border-radius: 13px; overflow: hidden; background: #f5f7fa; box-shadow: 0 9px 25px #334e6e0a; }
+    .stage-top { height: 45px; padding: 0 16px; display: flex; align-items: center; gap: 12px; border-bottom: 1px solid #e3e8ef; background: #fff; color: #758396; font-size: 12px; }
+    .traffic { display: flex; gap: 5px; }
+    .traffic i { width: 8px; height: 8px; border-radius: 50%; background: #e3e8ed; }
+    .traffic i:first-child { background: #f3aaa4; } .traffic i:nth-child(2) { background: #f3d18e; } .traffic i:nth-child(3) { background: #a7d9b3; }
+    .stage-name { flex: 1; text-align: center; padding-right: 38px; }
+    .stage { position: relative; height: clamp(340px, 42vw, 480px); overflow: hidden; background: #e3ebf6; user-select: none; }
+    .wallpaper { position: absolute; inset: 0; background: radial-gradient(ellipse at 80% 10%, #f5d9df 0, transparent 39%), radial-gradient(ellipse at 12% 88%, #b9d2f3 0, transparent 42%), linear-gradient(135deg, #d6e7f7 5%, #ecedf7 50%, #d1dbf1); }
+    .wallpaper:after { content: ""; position: absolute; width: 80%; height: 70%; left: 22%; top: 20%; transform: rotate(-16deg); border-radius: 50%; border: 30px solid #ffffff34; filter: blur(1px); }
+    .fake-menu { position: absolute; top: 0; left: 0; right: 0; height: 29px; background: #ffffff80; display: flex; align-items: center; gap: 16px; padding: 0 14px; color: #445268; font-size: 10px; }
+    .fake-menu strong { font-size: 12px; }.fake-menu .spacer { flex: 1; }
+    .fake-window { position: absolute; left: 15%; right: 14%; top: 17%; height: 68%; background: #fff; border: 1px solid #ffffffad; border-radius: 9px; box-shadow: 0 18px 55px #34527932; overflow: hidden; }
+    .fake-window-top { height: 35px; border-bottom: 1px solid #eef1f5; display: flex; align-items: center; padding: 0 13px; gap: 10px; color: #a6b1bf; font-size: 9px; }
+    .fake-window-top .traffic i { width: 6px; height: 6px; }
+    .fake-window-body { display: flex; height: calc(100% - 35px); }
+    .fake-rail { width: 23%; padding: 22px 13px; background: #f7f9fc; border-right: 1px solid #eef1f5; }
+    .fake-rail span, .fake-line { display: block; height: 5px; border-radius: 4px; background: #e5eaf1; margin-bottom: 13px; }
+    .fake-rail span:first-child { background: #aac2f9; width: 85%; }.fake-rail span:nth-child(2) { width: 70%; }.fake-rail span:nth-child(3) { width: 80%; }
+    .fake-document { padding: 22px 8%; flex: 1; }
+    .fake-document .fake-caption { color: #a5b2c2; font-size: 9px; margin-bottom: 9px; }
+    .fake-document h3 { font-size: clamp(13px, 1.4vw, 18px); margin: 0 0 16px; letter-spacing: -.5px; }
+    .fake-document .fake-line { height: 5px; margin-bottom: 9px; }.fake-document .fake-line.short { width: 65%; }
+    .fake-chart { display: flex; align-items: end; gap: 8px; height: 55px; margin-top: 17px; padding: 0 12px; border-bottom: 1px solid #e8edf5; }
+    .fake-chart i { flex: 1; border-radius: 3px 3px 0 0; background: #ceddff; }.fake-chart i:nth-child(3), .fake-chart i:nth-child(6) { background: #82a7ff; }
+    .fake-dock { position: absolute; bottom: 12px; left: 50%; transform: translateX(-50%); display: flex; gap: 6px; padding: 6px; border-radius: 11px; background: #ffffff8c; border: 1px solid #ffffffa8; }
+    .fake-dock i { width: 22px; height: 22px; border-radius: 6px; background: #76a5ef; }.fake-dock i:nth-child(2) { background: #eaa190; }.fake-dock i:nth-child(3) { background: #7dc7b4; }.fake-dock i:nth-child(4) { background: #bd9be9; }.fake-dock i:nth-child(5) { background: #efc477; }
+    .stage canvas { display: none; position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: crosshair; }
+    .stage.editing canvas { display: block; }
+    .stage-overlay { position: absolute; inset: 0; display: flex; align-items: flex-end; justify-content: center; padding: 26px; pointer-events: none; }
+    .hint-bubble { background: #ffffffed; border: 1px solid #fff; border-radius: 9px; padding: 10px 14px; color: #596b80; font-size: 12px; box-shadow: 0 5px 18px #445c7b20; }
+    .hint-bubble strong { color: #33455d; }
+    .stage.editing .stage-overlay { display: none; }
+    .status-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #6cc49a; margin-right: 6px; }
+    .stage-footer { min-height: 79px; padding: 17px 19px; display: flex; align-items: center; justify-content: space-between; gap: 15px; background: white; }
+    .footer-copy strong { display: block; font-size: 13px; margin-bottom: 5px; }.footer-copy span { color: #96a2b1; font-size: 11px; }
+    .button { border: 1px solid #dce3ed; background: white; color: #53657b; border-radius: 8px; padding: 10px 14px; font-size: 12px; font-weight: 650; display: inline-flex; justify-content: center; align-items: center; gap: 7px; white-space: nowrap; }
+    .button:hover { background: #f5f8fd; }.button.primary { background: var(--blue); border-color: var(--blue); color: white; }.button.primary:hover { background: #2e60dc; }
+    .button.danger { color: #fff; background: #eb5b60; border-color: #eb5b60; }.button.danger:hover { background: #db4c52; }
+    .button .icon { width: 15px; height: 15px; }
+    .edit-controls { display: none; padding: 12px 14px; background: #fff; border-top: 1px solid var(--line); }
+    .edit-controls.visible { display: block; }
+    .tool-row { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+    .tool { height: 34px; min-width: 34px; display: grid; place-items: center; background: transparent; border: 0; border-radius: 7px; color: #77869a; }
+    .tool:hover { background: #f0f4fa; }.tool.active { background: var(--blue-light); color: var(--blue); }
+    .tool-sep { height: 22px; width: 1px; background: var(--line); margin: 0 6px; }
+    .color-dot { width: 15px; height: 15px; border-radius: 50%; border: 2px solid white; box-shadow: 0 0 0 1px #ced7e4; background: #f15b5d; }
+    .tool-spacer { flex: 1; }.tool-help { color: #9aa7b6; font-size: 11px; margin: 8px 2px 0; }
+    .text-editor { display: none; position: absolute; z-index: 2; height: 32px; padding: 0 4px; border: 1px solid var(--blue); border-radius: 4px; background: #fffffff2; font: 600 18px -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif; user-select: text; }
+    .text-editor.visible { display: block; }
+    .brush-options { display: none; align-items: center; gap: 10px; flex-wrap: wrap; margin: 10px 2px 0; color: #718198; font-size: 11px; }
+    .brush-options.visible { display: flex; }
+    .brush-options label { display: inline-flex; align-items: center; gap: 7px; }
+    .brush-options input[type="color"] { width: 30px; height: 26px; padding: 2px; border: 1px solid #dbe4f1; border-radius: 6px; background: white; cursor: pointer; }
+    .brush-options input[type="range"] { width: 100px; accent-color: var(--blue); }
+    .brush-size-value { min-width: 30px; color: #53657b; font-variant-numeric: tabular-nums; }
+    .side-card { border: 1px solid var(--line); border-radius: 12px; background: white; padding: 20px; }
+    .side-card h2 { font-size: 14px; margin: 0 0 17px; }.side-card h2 span { color: #aab5c1; font-size: 11px; font-weight: 400; margin-left: 5px; }
+    .step { display: flex; gap: 11px; padding-bottom: 19px; }
+    .step:last-child { padding-bottom: 0; }.step-num { width: 22px; height: 22px; flex: none; border-radius: 7px; display: grid; place-items: center; color: #5480e9; background: #edf3ff; font-size: 11px; font-weight: 700; }
+    .step strong { display: block; font-size: 12px; margin: 2px 0 5px; }.step p { font-size: 11px; line-height: 1.6; color: #99a5b4; margin: 0; }
+    .ai-card { margin-top: 14px; padding: 18px 19px; border-radius: 12px; background: #f3f6ff; border: 1px solid #e8edfc; }
+    .ai-card-top { display: flex; gap: 9px; align-items: center; }.sparkle { display: grid; place-items: center; width: 29px; height: 29px; color: #6e80e8; background: white; border-radius: 8px; }.ai-card strong { font-size: 12px; }.tag { color: #7e8eae; font-size: 10px; background: #e6ecfb; padding: 3px 6px; border-radius: 5px; margin-left: auto; }
+    .ai-card p { color: #8795ad; font-size: 11px; line-height: 1.6; margin: 12px 0; }.link-button { color: #5976c5; background: none; border: 0; padding: 0; font-size: 11px; font-weight: 700; }
+    .bottom-note { margin-top: 17px; display: flex; align-items: center; gap: 8px; color: #9aa6b5; font-size: 11px; line-height: 1.5; }.bottom-note .icon { width: 15px; height: 15px; }
+    .record-stage .stage { height: clamp(300px, 36vw, 410px); }
+    .record-frame { position: absolute; inset: 12% 10%; border: 2px solid #4f83f7; border-radius: 3px; box-shadow: 0 0 0 999px #1b294d45; }
+    .record-frame:before, .record-frame:after { content: ""; position: absolute; width: 8px; height: 8px; background: #fff; border: 2px solid #4f83f7; border-radius: 2px; }.record-frame:before { left: -6px; top: -6px; }.record-frame:after { right: -6px; bottom: -6px; }
+    .record-chip { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); background: #fff; color: #637188; border-radius: 6px; padding: 6px 9px; font-size: 10px; white-space: nowrap; }
+    .record-indicator { display: none; position: absolute; top: 12px; right: 13px; border-radius: 20px; background: #fff; padding: 7px 10px; color: #dd5057; font-size: 11px; font-weight: 700; font-variant-numeric: tabular-nums; }.record-indicator.visible { display: block; }.record-indicator .status-dot { background: #ef5f64; }
+    .control-panel { margin-top: 18px; border: 1px solid var(--line); border-radius: 12px; background: white; }
+    .control-line { display: flex; align-items: center; gap: 14px; padding: 15px 18px; border-bottom: 1px solid #f0f2f6; }.control-line:last-child { border: 0; }
+    .control-label { width: 75px; flex: none; font-size: 12px; font-weight: 650; }.segmented { display: flex; padding: 3px; border-radius: 8px; background: #f3f5f8; gap: 2px; }
+    .segmented button { border: 0; border-radius: 6px; padding: 7px 12px; background: transparent; color: #8794a4; font-size: 11px; }.segmented button.active { background: white; color: #3e5f9d; box-shadow: 0 1px 4px #536b8520; font-weight: 700; }
+    .control-helper { margin-left: auto; color: #a0acba; font-size: 11px; }
+    .toggle-row { display: flex; align-items: center; gap: 9px; color: #758398; font-size: 12px; }
+    .switch { appearance: none; width: 32px; height: 19px; border-radius: 20px; background: #d9e0e9; position: relative; margin: 0; cursor: pointer; flex: none; }.switch:checked { background: #5c89f7; }.switch:after { content: ""; position: absolute; width: 15px; height: 15px; left: 2px; top: 2px; border-radius: 50%; background: white; box-shadow: 0 1px 3px #0002; transition: transform .16s; }.switch:checked:after { transform: translateX(13px); }
+    .library-head { display: flex; justify-content: space-between; align-items: center; margin: 28px 0 14px; }.library-head h2 { margin: 0; font-size: 15px; }.library-head span { color: #a1adbb; font-size: 11px; }
+    .empty { border: 1px dashed #dce4ef; border-radius: 12px; text-align: center; padding: 68px 20px; color: #98a5b5; background: #fbfcfe; }.empty .icon { width: 30px; height: 30px; color: #b6c4d8; }.empty strong { display: block; color: #607085; font-size: 14px; margin: 12px 0 6px; }.empty p { font-size: 12px; margin: 0; line-height: 1.7; }
+    .items { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 15px; }.item { border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }.item-preview { height: 125px; display: grid; place-items: center; background: linear-gradient(140deg, #dcebf9, #e8e4f7); color: #6689c8; }.item-preview .icon { width: 34px; height: 34px; }.item-meta { padding: 12px; }.item-meta strong { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }.item-meta span { display: block; margin-top: 6px; font-size: 11px; color: #a1adbb; }
+    .settings-wrap { max-width: 870px; }.settings-section { border: 1px solid var(--line); border-radius: 12px; margin-bottom: 17px; overflow: hidden; }.section-title { padding: 18px 20px 14px; font-size: 14px; font-weight: 700; background: #fbfcfe; border-bottom: 1px solid var(--line); }.setting-row { display: flex; align-items: center; gap: 20px; padding: 16px 20px; border-bottom: 1px solid #f0f2f6; }.setting-row:last-child { border-bottom: 0; }.setting-text { flex: 1; min-width: 0; }.setting-text strong { display: block; font-size: 12px; margin-bottom: 5px; }.setting-text span { color: #9aa7b5; font-size: 11px; line-height: 1.5; }.setting-value { color: #718198; font-size: 12px; white-space: nowrap; }.permission { color: #a17836; font-size: 11px; white-space: nowrap; }.permission.allowed { color: #51a477; }.setting-row .button { padding: 8px 10px; }
+    .modal-backdrop { display: none; position: fixed; inset: 0; background: #1c2a40a3; z-index: 10; padding: 20px; align-items: center; justify-content: center; }.modal-backdrop.visible { display: flex; }
+    .modal { width: min(100%, 430px); background: white; border-radius: 15px; padding: 27px; box-shadow: 0 25px 90px #101c3c42; }.modal-icon { width: 42px; height: 42px; display: grid; place-items: center; border-radius: 12px; background: #edf3ff; color: #477bf2; }.modal h2 { margin: 17px 0 8px; font-size: 19px; }.modal p { color: #8795a6; font-size: 12px; line-height: 1.7; margin: 0 0 16px; }.path-box { background: #f5f7fb; border: 1px solid #edf0f5; border-radius: 8px; padding: 12px; color: #53657b; font-size: 12px; word-break: break-all; }.modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 20px; }
+    .toast { position: fixed; left: 50%; bottom: 26px; transform: translate(-50%, 15px); background: #29384d; color: white; padding: 11px 15px; border-radius: 8px; font-size: 12px; opacity: 0; pointer-events: none; transition: .2s; z-index: 20; }.toast.show { opacity: 1; transform: translate(-50%, 0); }
+    @media (max-width: 1050px) { main { padding: 32px 26px; }.topbar { padding: 0 26px; }.work-grid { grid-template-columns: minmax(0, 1fr) 220px; gap: 15px; }.sidebar { width: 190px; }.side-card { padding: 16px; } }
+    @media (max-width: 780px) { .app { display: block; }.sidebar { width: 100%; padding: 12px 16px; border-right: 0; border-bottom: 1px solid var(--line); flex-direction: row; align-items: center; gap: 15px; }.brand { padding: 0; font-size: 17px; }.brand-mark { width: 30px; height: 30px; }.nav-label, .sidebar-bottom { display: none; }.nav { display: flex; overflow-x: auto; }.nav button { padding: 9px; white-space: nowrap; }.nav button .icon { width: 16px; height: 16px; }.topbar { height: 55px; }.work-grid { grid-template-columns: 1fr; }.side-content { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }.ai-card { margin: 0; }.stage { height: 360px; }.record-stage .stage { height: 320px; } }
+    @media (max-width: 520px) { .brand { font-size: 0; }.sidebar { gap: 8px; }.nav button { font-size: 11px; gap: 5px; }.topbar { padding: 0 18px; }.top-right .demo-pill { display: none; } main { padding: 26px 16px; } h1 { font-size: 23px; }.page-heading { align-items: flex-start; flex-direction: column; gap: 12px; }.stage { height: 300px; }.record-stage .stage { height: 280px; }.side-content { grid-template-columns: 1fr; }.control-line { flex-wrap: wrap; }.control-helper { margin-left: 0; width: 100%; }.setting-row { flex-wrap: wrap; gap: 10px; }.setting-text { flex-basis: 100%; }.setting-value { white-space: normal; }.fake-window { left: 8%; right: 8%; } }
+    @media (prefers-reduced-motion: reduce) { *, *:before, *:after { transition-duration: .01ms !important; animation-duration: .01ms !important; } }
+  </style>
+</head>
+<body>
+  <svg xmlns="http://www.w3.org/2000/svg" style="display:none">
+    <symbol id="i-crop" viewBox="0 0 24 24"><path d="M5 3v13a3 3 0 0 0 3 3h13M3 5h13a3 3 0 0 1 3 3v13"/><path d="M9 9h6v6H9z"/></symbol>
+    <symbol id="i-screen" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="M8 21h8M12 18v3"/><circle cx="12" cy="11" r="2.5"/></symbol>
+    <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 6a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
+    <symbol id="i-settings" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19 13.5l1.3 1-.9 2.1-1.7-.2-1.3 1.3.2 1.7-2.1.9-1-1.3h-1.9l-1 1.3-2.1-.9.2-1.7-1.3-1.3-1.7.2-.9-2.1 1.3-1v-1.9l-1.3-1 .9-2.1 1.7.2 1.3-1.3-.2-1.7 2.1-.9 1 1.3h1.9l1-1.3 2.1.9-.2 1.7 1.3 1.3 1.7-.2.9 2.1-1.3 1z"/></symbol>
+    <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3l1.9 5.9L20 11l-6.1 2.1L12 19l-1.9-5.9L4 11l6.1-2.1zM19 17l.7 2.1L22 20l-2.3.8L19 23l-.7-2.2L16 20l2.3-.9z"/></symbol>
+    <symbol id="i-line" viewBox="0 0 24 24"><path d="M5 19L19 5"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 19L19 5M10 5h9v9"/></symbol>
+    <symbol id="i-square" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="1"/></symbol>
+    <symbol id="i-text" viewBox="0 0 24 24"><path d="M4 5h16M12 5v14M8 19h8"/></symbol>
+    <symbol id="i-brush" viewBox="0 0 24 24"><path d="M14 5l5 5M7 17l-3 3 5-.5L20 8a2.8 2.8 0 0 0-4-4L5 15z"/></symbol>
+    <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 7L4 12l5 5M5 12h9a5 5 0 0 1 5 5"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12l5 5L20 7"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z"/></symbol>
+    <symbol id="i-stop" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/></symbol>
+  </svg>
+  <div class="app">
+    <aside class="sidebar">
+      <div class="brand"><span class="brand-mark"><svg class="icon"><use href="#i-crop"/></svg></span>Xshot</div>
+      <p class="nav-label">工作空间</p>
+      <nav class="nav" aria-label="主导航">
+        <button class="active" data-nav="capture"><svg class="icon"><use href="#i-crop"/></svg>截图</button>
+        <button data-nav="record"><svg class="icon"><use href="#i-screen"/></svg>录屏</button>
+        <button data-nav="library"><svg class="icon"><use href="#i-folder"/></svg>我的作品</button>
+        <button data-nav="settings"><svg class="icon"><use href="#i-settings"/></svg>设置</button>
+      </nav>
+      <div class="sidebar-bottom"><strong>Xshot for macOS</strong>交互原型 v1.0<br>为想法留下清晰的一刻</div>
+    </aside>
+    <div class="content">
+      <header class="topbar">
+        <div class="crumb">工作空间 &nbsp;/&nbsp; <strong id="crumb">截图</strong></div>
+        <div class="top-right"><span class="demo-pill">交互演示 · 非真实录制</span><span class="avatar">X</span></div>
+      </header>
+      <main>
+        <section class="view active" id="view-capture">
+          <div class="page-heading">
+            <div><h1>截图，想说的更清楚</h1><p class="lead">截取画面，添加标注，让沟通一目了然。</p></div>
+            <div class="shortcut">开始 / 完成截图 <kbd>⌥</kbd><kbd>A</kbd></div>
+          </div>
+          <div class="work-grid">
+            <div class="workspace">
+              <div class="stage-frame">
+                <div class="stage-top"><div class="traffic"><i></i><i></i><i></i></div><span class="stage-name">屏幕预览</span></div>
+                <div class="stage" id="capture-stage">
+                  <div class="wallpaper"></div>
+                  <div class="fake-menu"><strong>●</strong><b>Finder</b><span>文件</span><span>编辑</span><span>显示</span><span class="spacer"></span><span>周一 10:24</span></div>
+                  <div class="fake-window"><div class="fake-window-top"><div class="traffic"><i></i><i></i><i></i></div><span>项目概览</span></div><div class="fake-window-body"><div class="fake-rail"><span></span><span></span><span></span><span></span></div><div class="fake-document"><div class="fake-caption">工作空间 / 项目概览</div><h3>每一个想法，都值得被记录。</h3><span class="fake-line"></span><span class="fake-line"></span><span class="fake-line short"></span><div class="fake-chart"><i style="height:35%"></i><i style="height:55%"></i><i style="height:42%"></i><i style="height:75%"></i><i style="height:60%"></i><i style="height:90%"></i></div></div></div></div>
+                  <div class="fake-dock"><i></i><i></i><i></i><i></i><i></i></div>
+                  <canvas id="annotation-canvas" aria-label="截图选区及标注画布"></canvas>
+                  <input id="text-entry" class="text-editor" type="text" maxlength="60" placeholder="输入备注" aria-label="截图文字备注">
+                  <div class="stage-overlay"><div class="hint-bubble"><strong>准备就绪</strong> &nbsp; 点击下方按钮，开始一次截图</div></div>
+                </div>
+                <div class="edit-controls" id="edit-controls">
+                  <div class="tool-row" role="toolbar" aria-label="截图标注工具">
+                    <button class="tool active" data-tool="select" title="重新选择区域" aria-label="重新选择区域"><svg class="icon"><use href="#i-crop"/></svg></button>
+                    <div class="tool-sep"></div>
+                    <button class="tool" data-tool="line" title="直线" aria-label="直线"><svg class="icon"><use href="#i-line"/></svg></button>
+                    <button class="tool" data-tool="arrow" title="箭头" aria-label="箭头"><svg class="icon"><use href="#i-arrow"/></svg></button>
+                    <button class="tool" data-tool="rect" title="方框" aria-label="方框"><svg class="icon"><use href="#i-square"/></svg></button>
+                    <button class="tool" data-tool="text" title="文字" aria-label="文字"><svg class="icon"><use href="#i-text"/></svg></button>
+                    <button class="tool" data-tool="brush" title="画笔遮挡" aria-label="画笔遮挡"><svg class="icon"><use href="#i-brush"/></svg></button>
+                    <div class="tool-sep"></div>
+                    <button class="tool" id="color-button" title="切换标注颜色" aria-label="切换标注颜色"><span class="color-dot" id="color-dot"></span></button>
+                    <button class="tool" id="undo-button" title="撤销" aria-label="撤销"><svg class="icon"><use href="#i-undo"/></svg></button>
+                    <span class="tool-spacer"></span>
+                    <button class="button" id="cancel-capture">取消</button>
+                    <button class="button primary" id="finish-capture"><svg class="icon"><use href="#i-check"/></svg>完成截图</button>
+                  </div>
+                  <div class="brush-options" id="brush-options">
+                    <label>颜色 <input type="color" id="brush-color" value="#f15b5d" aria-label="画笔颜色"></label>
+                    <label>粗细 <input type="range" id="brush-size" min="4" max="40" step="2" value="20" aria-label="画笔粗细"><span class="brush-size-value" id="brush-size-value">20 px</span></label>
+                    <span>应用于新笔画</span>
+                  </div>
+                  <p class="tool-help" id="tool-help">拖动可重新选择截图区域；选择工具后在选区内标注。</p>
+                </div>
+                <div class="stage-footer" id="capture-footer">
+                  <div class="footer-copy"><strong><span class="status-dot"></span>随时捕捉灵感</strong><span>选择区域后，可添加线条、方框、文字和遮挡</span></div>
+                  <button class="button primary" id="start-capture"><svg class="icon"><use href="#i-crop"/></svg>开始截图</button>
+                </div>
+              </div>
+              <div class="bottom-note"><svg class="icon"><use href="#i-info"/></svg>这是交互原型：操作作用于模拟画面，不会截取真实屏幕或写入文件。</div>
+            </div>
+            <div class="side-content">
+              <div class="side-card"><h2>如何截图 <span>简单三步</span></h2>
+                <div class="step"><span class="step-num">1</span><div><strong>选择区域</strong><p>按 ⌥ A 开始，拖动鼠标选择画面。</p></div></div>
+                <div class="step"><span class="step-num">2</span><div><strong>添加标注</strong><p>用线条、方框和文字说明重点，画笔遮挡敏感信息。</p></div></div>
+                <div class="step"><span class="step-num">3</span><div><strong>完成截图</strong><p>再次按 ⌥ A 完成，默认保存至桌面的 xshot 文件夹。</p></div></div>
+              </div>
+              <div class="ai-card"><div class="ai-card-top"><span class="sparkle"><svg class="icon"><use href="#i-spark"/></svg></span><strong>AI 图片编辑</strong><span class="tag">后续规划</span></div><p>擦除、扩图或调整画面。AI 能力作为后续版本探索，不影响基础截图。</p><button class="link-button" id="ai-button">查看功能设想</button></div>
+            </div>
+          </div>
+        </section>
+        <section class="view" id="view-record">
+          <div class="page-heading"><div><h1>录下正在发生的事</h1><p class="lead">记录操作过程，也记录那些难以用文字说清的瞬间。</p></div><div class="shortcut">开始 / 结束录制 <kbd>⌥</kbd><kbd>W</kbd></div></div>
+          <div class="work-grid"><div class="workspace">
+            <div class="stage-frame record-stage"><div class="stage-top"><div class="traffic"><i></i><i></i><i></i></div><span class="stage-name">录制预览</span></div>
+              <div class="stage"><div class="wallpaper"></div><div class="fake-menu"><strong>●</strong><b>Finder</b><span>文件</span><span>编辑</span><span>显示</span><span class="spacer"></span><span>周一 10:24</span></div><div class="fake-window"><div class="fake-window-top"><div class="traffic"><i></i><i></i><i></i></div><span>项目概览</span></div><div class="fake-window-body"><div class="fake-rail"><span></span><span></span><span></span></div><div class="fake-document"><div class="fake-caption">工作空间 / 项目概览</div><h3>每一个想法，都值得被记录。</h3><span class="fake-line"></span><span class="fake-line"></span><span class="fake-line short"></span><div class="fake-chart"><i style="height:35%"></i><i style="height:55%"></i><i style="height:42%"></i><i style="height:75%"></i><i style="height:60%"></i><i style="height:90%"></i></div></div></div></div><div class="fake-dock"><i></i><i></i><i></i><i></i><i></i></div><div class="record-frame" id="record-frame"><span class="record-chip" id="record-area-label">录制区域 · 示例选区</span></div><div class="record-indicator" id="record-indicator"><span class="status-dot"></span>录制中 <span id="timer">00:00</span></div></div>
+              <div class="stage-footer"><div class="footer-copy"><strong id="record-status">准备录制</strong><span id="record-description">确认录制范围和导出格式后开始</span></div><button class="button primary" id="record-button"><svg class="icon"><use href="#i-play"/></svg>开始录制</button></div>
+            </div>
+            <div class="control-panel">
+              <div class="control-line"><span class="control-label">录制范围</span><div class="segmented" id="area-control"><button class="active" data-value="区域">区域</button><button data-value="全屏">全屏</button></div><span class="control-helper">区域大小在正式产品中可拖拽调整</span></div>
+              <div class="control-line"><span class="control-label">导出格式</span><div class="segmented" id="format-control"><button class="active" data-value="MP4">MP4</button><button data-value="GIF">GIF</button></div><span class="control-helper" id="format-hint">适合分享较长的视频，支持声音</span></div>
+              <div class="control-line"><span class="control-label">声音</span><label class="toggle-row"><input class="switch" id="microphone" type="checkbox">麦克风</label><label class="toggle-row"><input class="switch" id="system-audio" type="checkbox">系统声音</label><span class="control-helper" id="audio-hint">按需启用，可能需要系统授权</span></div>
+            </div>
+            <div class="bottom-note"><svg class="icon"><use href="#i-info"/></svg>录制、导出与文件保存均为模拟；演示不会请求屏幕或麦克风权限。</div>
+          </div><div class="side-content">
+            <div class="side-card"><h2>录屏小贴士</h2><div class="step"><span class="step-num">1</span><div><strong>选好要录的内容</strong><p>选择区域或全屏，并根据需要开启声音。</p></div></div><div class="step"><span class="step-num">2</span><div><strong>开始与结束</strong><p>按 ⌥ W 开始录制，再按一次结束。</p></div></div><div class="step"><span class="step-num">3</span><div><strong>自动导出</strong><p>以所选格式保存到桌面的 xshot 文件夹。</p></div></div></div>
+            <div class="ai-card"><div class="ai-card-top"><span class="sparkle"><svg class="icon"><use href="#i-info"/></svg></span><strong>关于 GIF</strong></div><p>GIF 不包含声音。需要语音或系统声音时，请选择 MP4。</p></div>
+          </div></div>
+        </section>
+        <section class="view" id="view-library"><div class="page-heading"><div><h1>我的作品</h1><p class="lead">截图和录屏，都在这里找到。</p></div></div><div class="library-head"><h2>最近创建</h2><span>仅展示本次演示生成的记录</span></div><div id="library-empty" class="empty"><svg class="icon"><use href="#i-folder"/></svg><strong>还没有作品</strong><p>完成一次截图或录屏，演示记录会出现在这里。</p></div><div class="items" id="library-items"></div></section>
+        <section class="view" id="view-settings"><div class="page-heading"><div><h1>设置</h1><p class="lead">让 Xshot 按照你的习惯工作。</p></div></div><div class="settings-wrap">
+          <div class="settings-section"><div class="section-title">存储与快捷键</div>
+            <div class="setting-row"><div class="setting-text"><strong>默认保存位置</strong><span>截图和录屏默认保存在桌面的 xshot 文件夹</span></div><span class="setting-value">~/Desktop/xshot</span><button class="button" id="change-path">更改</button></div>
+            <div class="setting-row"><div class="setting-text"><strong>截图 / 完成截图</strong><span>启动截图后，再次按下完成</span></div><span class="setting-value"><kbd>⌥</kbd> <kbd>A</kbd></span></div>
+            <div class="setting-row"><div class="setting-text"><strong>开始 / 结束录屏</strong><span>录制过程中再次按下结束</span></div><span class="setting-value"><kbd>⌥</kbd> <kbd>W</kbd></span></div>
+          </div>
+          <div class="settings-section"><div class="section-title">权限管理 <span style="color:#a1adbb;font-size:11px;font-weight:400">（以下状态仅为演示）</span></div>
+            <div class="setting-row"><div class="setting-text"><strong>屏幕录制</strong><span>截取屏幕内容和录制画面所必需</span></div><span class="permission">未授权</span><button class="button permission-button">模拟授权</button></div>
+            <div class="setting-row"><div class="setting-text"><strong>麦克风</strong><span>仅在录屏开启麦克风时需要</span></div><span class="permission">未授权</span><button class="button permission-button">模拟授权</button></div>
+            <div class="setting-row"><div class="setting-text"><strong>桌面文件访问</strong><span>保存至桌面时，按系统要求申请访问</span></div><span class="permission">未授权</span><button class="button permission-button">模拟授权</button></div>
+          </div>
+          <div class="settings-section"><div class="section-title">使用偏好</div><div class="setting-row"><div class="setting-text"><strong>截图完成后复制到剪贴板</strong><span>方便粘贴到聊天或文档中</span></div><input class="switch" type="checkbox" checked aria-label="截图完成后复制到剪贴板"></div><div class="setting-row"><div class="setting-text"><strong>登录时启动</strong><span>启动后可随时使用全局快捷键</span></div><input class="switch" type="checkbox" aria-label="登录时启动"></div></div>
+          <div class="bottom-note"><svg class="icon"><use href="#i-info"/></svg>设置与权限状态不会修改 macOS 系统设置，也不会在刷新后保留。</div>
+        </div></section>
+      </main>
+    </div>
+  </div>
+  <div class="modal-backdrop" id="modal-backdrop" role="presentation"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title"><div class="modal-icon"><svg class="icon"><use id="modal-icon" href="#i-check"/></svg></div><h2 id="modal-title"></h2><p id="modal-description"></p><div class="path-box" id="modal-detail"></div><div class="modal-actions"><button class="button" id="modal-secondary">关闭</button><button class="button primary" id="modal-primary">知道了</button></div></div></div>
+  <div class="toast" id="toast" role="status"></div>
+  <script>
+    const $ = (selector) => document.querySelector(selector);
+    const $$ = (selector) => [...document.querySelectorAll(selector)];
+    const state = { view: 'capture', editing: false, tool: 'select', color: '#f15b5d', brushSize: 20, annotations: [], history: [], selection: null, recording: false, startedAt: 0, timer: null, format: 'MP4', area: '区域', items: [] };
+    const labels = { capture: '截图', record: '录屏', library: '我的作品', settings: '设置' };
+    const canvas = $('#annotation-canvas');
+    const context = canvas.getContext('2d');
+    let drag = null;
+    let textDraft = null;
+    let toastTimer;
+    let primaryAction = null;
+
+    function notify(message) {
+      $('#toast').textContent = message;
+      $('#toast').classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => $('#toast').classList.remove('show'), 2500);
+    }
+    function navigate(view) {
+      commitText();
+      state.view = view;
+      $$('.view').forEach(element => element.classList.toggle('active', element.id === `view-${view}`));
+      $$('[data-nav]').forEach(element => element.classList.toggle('active', element.dataset.nav === view));
+      $('#crumb').textContent = labels[view];
+      if (view === 'capture' && state.editing) resizeCanvas();
+    }
+    $$('[data-nav]').forEach(button => button.addEventListener('click', () => navigate(button.dataset.nav)));
+    function openModal({ title, description, detail, icon = '#i-check', primary = '知道了', secondary = '关闭', action = null }) {
+      $('#modal-title').textContent = title;
+      $('#modal-description').textContent = description;
+      $('#modal-detail').textContent = detail;
+      $('#modal-icon').setAttribute('href', icon);
+      $('#modal-primary').textContent = primary;
+      $('#modal-secondary').textContent = secondary;
+      primaryAction = action;
+      $('#modal-backdrop').classList.add('visible');
+      $('#modal-primary').focus();
+    }
+    function closeModal() { $('#modal-backdrop').classList.remove('visible'); primaryAction = null; }
+    $('#modal-primary').addEventListener('click', () => { const action = primaryAction; closeModal(); if (action) action(); });
+    $('#modal-secondary').addEventListener('click', closeModal);
+    $('#modal-backdrop').addEventListener('click', event => { if (event.target === $('#modal-backdrop')) closeModal(); });
+    function setTool(tool) {
+      commitText();
+      state.tool = tool;
+      $$('[data-tool]').forEach(button => button.classList.toggle('active', button.dataset.tool === tool));
+      $('#brush-options').classList.toggle('visible', tool === 'brush');
+      const help = { select: '拖动可重新选择截图区域；选择工具后在选区内标注。', line: '在选区内拖动，绘制直线。', arrow: '在选区内拖动，绘制箭头。', rect: '在选区内拖动，绘制方框。', text: '点击选区直接输入文字，按回车确认；拖动已有文字可调整位置。', brush: '调整颜色和粗细，在选区内涂抹遮挡敏感信息。' };
+      $('#tool-help').textContent = help[tool];
+      canvas.style.cursor = 'crosshair';
+    }
+    $$('[data-tool]').forEach(button => button.addEventListener('click', () => setTool(button.dataset.tool)));
+    $('#color-button').addEventListener('click', () => {
+      const colors = ['#f15b5d', '#386ff4', '#f4aa32', '#1c293c'];
+      state.color = colors[(colors.indexOf(state.color) + 1) % colors.length];
+      $('#color-dot').style.background = state.color;
+      $('#brush-color').value = state.color;
+    });
+    $('#brush-color').addEventListener('input', event => {
+      state.color = event.target.value;
+      $('#color-dot').style.background = state.color;
+    });
+    $('#brush-size').addEventListener('input', event => {
+      state.brushSize = Number(event.target.value);
+      $('#brush-size-value').textContent = `${state.brushSize} px`;
+    });
+    function annotationSnapshot() { return JSON.parse(JSON.stringify(state.annotations)); }
+    $('#undo-button').addEventListener('click', () => { if (state.history.length) { state.annotations = state.history.pop(); draw(); } else notify('没有可撤销的标注'); });
+    function resizeCanvas() {
+      const rect = canvas.getBoundingClientRect();
+      const ratio = window.devicePixelRatio || 1;
+      canvas.width = Math.round(rect.width * ratio);
+      canvas.height = Math.round(rect.height * ratio);
+      context.setTransform(ratio, 0, 0, ratio, 0, 0);
+      draw();
+    }
+    function dimensions() { return { width: canvas.clientWidth, height: canvas.clientHeight }; }
+    function normalized(event) {
+      const rect = canvas.getBoundingClientRect();
+      return { x: Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width)), y: Math.max(0, Math.min(1, (event.clientY - rect.top) / rect.height)) };
+    }
+    function normalizeBox(start, end) { return { x: Math.min(start.x, end.x), y: Math.min(start.y, end.y), w: Math.abs(start.x - end.x), h: Math.abs(start.y - end.y) }; }
+    function inside(point) { const box = state.selection; return box && point.x >= box.x && point.x <= box.x + box.w && point.y >= box.y && point.y <= box.y + box.h; }
+    function beginText(point) {
+      const editor = $('#text-entry');
+      const { width, height } = dimensions();
+      const box = state.selection;
+      const editorWidth = Math.min(220, box.w * width);
+      const left = Math.max(box.x * width, Math.min(point.x * width, (box.x + box.w) * width - editorWidth));
+      const top = Math.max(box.y * height, Math.min(point.y * height - 16, (box.y + box.h) * height - 32));
+      textDraft = { point: { x: (left + 4) / width, y: (top + 23) / height }, color: state.color };
+      editor.value = '';
+      editor.style.left = `${left}px`;
+      editor.style.top = `${top}px`;
+      editor.style.width = `${editorWidth}px`;
+      editor.style.color = state.color;
+      editor.classList.add('visible');
+      editor.focus();
+    }
+    function commitText() {
+      if (!textDraft) return;
+      const editor = $('#text-entry');
+      const text = editor.value.trim();
+      const draft = textDraft;
+      textDraft = null;
+      editor.classList.remove('visible');
+      editor.value = '';
+      if (text) {
+        state.history.push(annotationSnapshot());
+        state.annotations.push({ tool: 'text', start: draft.point, end: { ...draft.point }, text, color: draft.color });
+        draw();
+      }
+    }
+    function discardText() {
+      textDraft = null;
+      $('#text-entry').classList.remove('visible');
+      $('#text-entry').value = '';
+    }
+    $('#text-entry').addEventListener('blur', commitText);
+    $('#text-entry').addEventListener('keydown', event => {
+      if (event.isComposing) return;
+      if (event.key === 'Enter') { event.preventDefault(); event.stopPropagation(); commitText(); }
+      else if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); discardText(); }
+    });
+    function textBounds(item) {
+      const { width, height } = dimensions();
+      context.font = '600 18px -apple-system, sans-serif';
+      const metrics = context.measureText(item.text);
+      return { left: item.start.x * width, top: item.start.y * height - (metrics.actualBoundingBoxAscent || 18), width: metrics.width, height: (metrics.actualBoundingBoxAscent || 18) + (metrics.actualBoundingBoxDescent || 4) };
+    }
+    function textAt(point) {
+      const { width, height } = dimensions();
+      return [...state.annotations].reverse().find(item => {
+        if (item.tool !== 'text') return false;
+        const bounds = textBounds(item);
+        return point.x * width >= bounds.left - 4 && point.x * width <= bounds.left + bounds.width + 4 && point.y * height >= bounds.top - 4 && point.y * height <= bounds.top + bounds.height + 4;
+      });
+    }
+    function moveText(point) {
+      if (point.x === drag.start.x && point.y === drag.start.y) {
+        drag.item.start = { ...drag.original };
+        drag.item.end = { ...drag.original };
+        return;
+      }
+      const { width, height } = dimensions();
+      const bounds = textBounds(drag.item);
+      const box = state.selection;
+      const minX = box.x;
+      const maxX = Math.max(minX, box.x + box.w - bounds.width / width);
+      const minY = Math.min(box.y + box.h, box.y + (drag.item.start.y * height - bounds.top) / height);
+      const maxY = Math.max(minY, box.y + box.h - (bounds.top + bounds.height - drag.item.start.y * height) / height);
+      const position = {
+        x: Math.max(minX, Math.min(maxX, drag.original.x + point.x - drag.start.x)),
+        y: Math.max(minY, Math.min(maxY, drag.original.y + point.y - drag.start.y))
+      };
+      drag.item.start = position;
+      drag.item.end = { ...position };
+    }
+    function drawAnnotation(item, width, height) {
+      context.strokeStyle = item.color;
+      context.fillStyle = item.color;
+      context.lineWidth = item.tool === 'brush' ? item.size : 3;
+      context.lineCap = 'round'; context.lineJoin = 'round';
+      const start = { x: item.start.x * width, y: item.start.y * height };
+      const end = { x: item.end.x * width, y: item.end.y * height };
+      context.beginPath();
+      if (item.tool === 'rect') context.rect(start.x, start.y, end.x - start.x, end.y - start.y);
+      else if (item.tool === 'text') { context.font = '600 18px -apple-system, sans-serif'; context.fillText(item.text, start.x, start.y); return; }
+      else if (item.tool === 'brush') { context.moveTo(start.x, start.y); item.points.forEach(point => context.lineTo(point.x * width, point.y * height)); context.lineTo(end.x, end.y); }
+      else { context.moveTo(start.x, start.y); context.lineTo(end.x, end.y); }
+      context.stroke();
+      if (item.tool === 'arrow') {
+        const angle = Math.atan2(end.y - start.y, end.x - start.x);
+        context.beginPath(); context.moveTo(end.x, end.y);
+        context.lineTo(end.x - 13 * Math.cos(angle - Math.PI / 6), end.y - 13 * Math.sin(angle - Math.PI / 6));
+        context.moveTo(end.x, end.y);
+        context.lineTo(end.x - 13 * Math.cos(angle + Math.PI / 6), end.y - 13 * Math.sin(angle + Math.PI / 6));
+        context.stroke();
+      }
+    }
+    function draw() {
+      const { width, height } = dimensions();
+      context.clearRect(0, 0, width, height);
+      const box = state.selection;
+      if (!box) return;
+      context.fillStyle = 'rgba(24, 36, 57, .48)';
+      context.beginPath(); context.rect(0, 0, width, height); context.rect(box.x * width, box.y * height, box.w * width, box.h * height); context.fill('evenodd');
+      context.strokeStyle = '#fff'; context.lineWidth = 1.5; context.setLineDash([5, 4]); context.strokeRect(box.x * width, box.y * height, box.w * width, box.h * height); context.setLineDash([]);
+      context.save(); context.beginPath(); context.rect(box.x * width, box.y * height, box.w * width, box.h * height); context.clip();
+      state.annotations.forEach(item => drawAnnotation(item, width, height));
+      if (drag && drag.tool !== 'select' && drag.tool !== 'move-text') drawAnnotation(drag, width, height);
+      context.restore();
+      context.fillStyle = '#fff';
+      [[box.x, box.y], [box.x + box.w, box.y], [box.x, box.y + box.h], [box.x + box.w, box.y + box.h]].forEach(([x, y]) => context.fillRect(x * width - 3, y * height - 3, 6, 6));
+    }
+    function startCapture() {
+      if (state.recording) { notify('请先结束录制，再开始截图'); return; }
+      navigate('capture'); state.editing = true; state.selection = { x: .15, y: .17, w: .71, h: .68 }; state.annotations = []; state.history = [];
+      $('#capture-stage').classList.add('editing'); $('#edit-controls').classList.add('visible'); $('#capture-footer').style.display = 'none';
+      setTool('select'); resizeCanvas();
+    }
+    function cancelCapture() {
+      discardText(); state.editing = false; drag = null; $('#capture-stage').classList.remove('editing'); $('#edit-controls').classList.remove('visible'); $('#capture-footer').style.display = '';
+    }
+    function filename(extension) {
+      const date = new Date(); const pad = number => String(number).padStart(2, '0');
+      return `Xshot_${date.getFullYear()}-${pad(date.getMonth()+1)}-${pad(date.getDate())}_${pad(date.getHours())}-${pad(date.getMinutes())}-${pad(date.getSeconds())}.${extension}`;
+    }
+    function addItem(type, extension) {
+      const name = filename(extension);
+      state.items.unshift({ type, name, time: new Date().toLocaleString('zh-CN', { hour12: false }) });
+      renderLibrary(); return name;
+    }
+    function renderLibrary() {
+      $('#library-empty').style.display = state.items.length ? 'none' : '';
+      $('#library-items').replaceChildren(...state.items.map(item => {
+        const article = document.createElement('article'); article.className = 'item';
+        const preview = document.createElement('div'); preview.className = 'item-preview';
+        const icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); icon.setAttribute('class', 'icon');
+        const use = document.createElementNS('http://www.w3.org/2000/svg', 'use'); use.setAttribute('href', item.type === '截图' ? '#i-crop' : '#i-screen'); icon.append(use); preview.append(icon);
+        const meta = document.createElement('div'); meta.className = 'item-meta';
+        const title = document.createElement('strong'); title.textContent = item.name;
+        const time = document.createElement('span'); time.textContent = `${item.type} · ${item.time} · 模拟记录`;
+        meta.append(title, time); article.append(preview, meta); return article;
+      }));
+    }
+    function finishCapture() {
+      if (!state.editing) return;
+      commitText();
+      const name = addItem('截图', 'png'); cancelCapture();
+      openModal({ title: '截图完成', description: '演示记录已添加到「我的作品」。正式版将按设置保存并可复制到剪贴板。此原型不会生成真实文件。', detail: `预计保存位置：~/Desktop/xshot/${name}`, primary: '查看作品', action: () => navigate('library') });
+    }
+    $('#start-capture').addEventListener('click', startCapture);
+    $('#cancel-capture').addEventListener('click', cancelCapture);
+    $('#finish-capture').addEventListener('click', finishCapture);
+    canvas.addEventListener('pointerdown', event => {
+      if (!state.editing) return;
+      commitText();
+      const point = normalized(event);
+      if (state.tool !== 'select' && !inside(point)) { notify('请在选区内添加标注'); return; }
+      if (state.tool === 'text') {
+        event.preventDefault();
+        const item = textAt(point);
+        if (item) {
+          drag = { tool: 'move-text', item, start: point, original: { ...item.start }, previous: annotationSnapshot() };
+          canvas.setPointerCapture(event.pointerId);
+          canvas.style.cursor = 'grabbing';
+          return;
+        }
+        beginText(point); return;
+      }
+      drag = { tool: state.tool, start: point, end: point, points: [point], color: state.color, size: state.brushSize };
+      canvas.setPointerCapture(event.pointerId);
+    });
+    canvas.addEventListener('pointermove', event => {
+      if (!drag) {
+        if (state.editing && state.tool === 'text') canvas.style.cursor = inside(normalized(event)) && textAt(normalized(event)) ? 'grab' : 'crosshair';
+        return;
+      }
+      drag.end = normalized(event);
+      if (drag.tool === 'select') state.selection = normalizeBox(drag.start, drag.end);
+      else if (drag.tool === 'move-text') moveText(drag.end);
+      else if (drag.tool === 'brush') drag.points.push(drag.end);
+      draw();
+    });
+    canvas.addEventListener('pointerup', event => {
+      if (!drag) return;
+      drag.end = normalized(event);
+      if (drag.tool === 'select') {
+        const next = normalizeBox(drag.start, drag.end);
+        if (next.w < .02 || next.h < .02) { state.selection = { x: .15, y: .17, w: .71, h: .68 }; notify('选区太小，已恢复默认选区'); }
+        else { state.selection = next; state.annotations = []; state.history = []; }
+      } else if (drag.tool === 'move-text') {
+        moveText(drag.end);
+        if (drag.item.start.x !== drag.original.x || drag.item.start.y !== drag.original.y) state.history.push(drag.previous);
+      } else { state.history.push(annotationSnapshot()); state.annotations.push(drag); }
+      drag = null; canvas.style.cursor = 'crosshair'; draw();
+    });
+    canvas.addEventListener('pointercancel', () => {
+      if (drag && drag.tool === 'move-text') { drag.item.start = drag.original; drag.item.end = { ...drag.original }; }
+      drag = null; canvas.style.cursor = 'crosshair'; draw();
+    });
+    window.addEventListener('resize', () => { if (state.editing && state.view === 'capture') resizeCanvas(); });
+    $('#ai-button').addEventListener('click', () => openModal({ title: 'AI 图片编辑 · 后续规划', description: '在截图完成后，通过自然语言对图片进行编辑；这一能力优先级低于截图和录屏基础流程。', detail: '设想：智能擦除 / 背景调整 / 扩展画面。需用户确认后处理，并明确数据上传与隐私策略。', icon: '#i-spark' }));
+    function timeText() { const seconds = Math.floor((Date.now() - state.startedAt) / 1000); return `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`; }
+    function updateTimer() { $('#timer').textContent = timeText(); }
+    function setRecording(recording) {
+      state.recording = recording;
+      $('#record-button').classList.toggle('primary', !recording); $('#record-button').classList.toggle('danger', recording);
+      $('#record-button').innerHTML = recording ? '<svg class="icon"><use href="#i-stop"/></svg>结束录制' : '<svg class="icon"><use href="#i-play"/></svg>开始录制';
+      $('#record-indicator').classList.toggle('visible', recording);
+      $('#record-status').textContent = recording ? '正在录制（模拟）' : '准备录制';
+      $('#record-description').textContent = recording ? '按 ⌥ W 或点击按钮结束录制' : '确认录制范围和导出格式后开始';
+      $$('#area-control button, #format-control button').forEach(button => button.disabled = recording);
+      $('#microphone').disabled = recording || state.format === 'GIF'; $('#system-audio').disabled = recording || state.format === 'GIF';
+    }
+    function toggleRecording() {
+      if (state.editing) { notify('请先完成或取消截图，再开始录制'); return; }
+      if (!state.recording) {
+        navigate('record'); state.startedAt = Date.now(); setRecording(true); updateTimer(); state.timer = setInterval(updateTimer, 1000);
+      } else {
+        const duration = timeText(); clearInterval(state.timer); setRecording(false);
+        const name = addItem('录屏', state.format.toLowerCase());
+        openModal({ title: '录制结束', description: `已模拟录制 ${duration}，选择的导出格式为 ${state.format}。正式版将处理并保存文件；此原型不会生成真实视频。`, detail: `预计保存位置：~/Desktop/xshot/${name}`, primary: '查看作品', action: () => navigate('library') });
+      }
+    }
+    $('#record-button').addEventListener('click', toggleRecording);
+    $$('#area-control button').forEach(button => button.addEventListener('click', () => {
+      state.area = button.dataset.value; $$('#area-control button').forEach(item => item.classList.toggle('active', item === button));
+      $('#record-frame').style.inset = state.area === '全屏' ? '2% 2%' : '12% 10%';
+      $('#record-area-label').textContent = state.area === '全屏' ? '全屏录制 · 示例画面' : '录制区域 · 示例选区';
+    }));
+    $$('#format-control button').forEach(button => button.addEventListener('click', () => {
+      state.format = button.dataset.value; $$('#format-control button').forEach(item => item.classList.toggle('active', item === button));
+      const gif = state.format === 'GIF';
+      $('#format-hint').textContent = gif ? '适合短片段，GIF 不包含声音' : '适合分享较长的视频，支持声音';
+      $('#audio-hint').textContent = gif ? 'GIF 不支持声音' : '按需启用，可能需要系统授权';
+      if (gif) { $('#microphone').checked = false; $('#system-audio').checked = false; }
+      $('#microphone').disabled = gif; $('#system-audio').disabled = gif;
+    }));
+    $$('.permission-button').forEach(button => button.addEventListener('click', () => {
+      const status = button.previousElementSibling; const allowed = !status.classList.contains('allowed');
+      status.classList.toggle('allowed', allowed); status.textContent = allowed ? '已授权（模拟）' : '未授权'; button.textContent = allowed ? '重置模拟' : '模拟授权';
+      notify('仅更改演示状态，未修改系统权限');
+    }));
+    $('#change-path').addEventListener('click', () => notify('正式版可选择保存目录；演示中不修改文件位置'));
+    document.addEventListener('keydown', event => {
+      if (event.key === 'Escape') {
+        if ($('#modal-backdrop').classList.contains('visible')) closeModal();
+        else if (state.editing) cancelCapture();
+        return;
+      }
+      if (!event.altKey || event.ctrlKey || event.metaKey || event.repeat) return;
+      if ($('#modal-backdrop').classList.contains('visible')) return;
+      const key = event.code;
+      if (key === 'KeyA') { event.preventDefault(); if (state.editing) finishCapture(); else startCapture(); }
+      if (key === 'KeyW') { event.preventDefault(); toggleRecording(); }
+    });
+  </script>
+</body>
+</html>

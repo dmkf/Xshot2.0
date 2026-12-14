@@ -1,0 +1,439 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Xshot — macOS 原生截图与录屏</title>
+<meta name="description" content="Xshot 是 macOS 原生的截图与录屏工具：按 Option+A 截图并标注，按 Option+W 选区录屏，导出 MP4 或 GIF。">
+<meta name="theme-color" content="#F6F6F3">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%232456F0' stroke-width='2.2' stroke-linecap='round'%3E%3Cpath d='M4 9V5h4M20 9V5h-4M4 15v4h4M20 15v4h-4'/%3E%3C/svg%3E">
+<style>
+:root{
+  --paper:#F6F6F3;
+  --ink:#15171A;
+  --ink-2:#4B5058;
+  --screen:#101319;
+  --frame:#2456F0;
+  --frame-dark:#1B46CC;
+  --rec:#E5484D;
+  --rule:#DDDEDA;
+  --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0;
+  background:var(--paper);
+  color:var(--ink);
+  font-family:"PingFang SC","HarmonyOS Sans SC","Noto Sans SC","Microsoft YaHei",system-ui,-apple-system,"Segoe UI",sans-serif;
+  font-size:17px;
+  line-height:1.7;
+  -webkit-font-smoothing:antialiased;
+}
+.wrap{max-width:1120px;margin:0 auto;padding:0 28px}
+a{color:inherit}
+a:focus-visible,button:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--frame);outline-offset:3px;border-radius:6px}
+
+.top{display:flex;align-items:center;justify-content:space-between;gap:20px;padding:22px 0}
+.mark{display:inline-flex;align-items:center;gap:10px;font-weight:700;font-size:19px;text-decoration:none}
+.mark svg{width:22px;height:22px;flex:none}
+.top nav{display:flex;gap:26px;font-size:15px}
+.top nav a{color:var(--ink-2);text-decoration:none}
+.top nav a:hover{color:var(--ink)}
+
+.hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:56px;align-items:center;padding:48px 0 76px}
+h1{font-size:clamp(34px,4.6vw,54px);line-height:1.18;font-weight:800;letter-spacing:-.01em;margin:0 0 20px}
+h1 .br{display:block}
+.lede{font-size:18px;color:var(--ink-2);margin:0 0 30px;max-width:31em}
+.actions{display:flex;flex-wrap:wrap;gap:12px}
+.btn{display:inline-flex;align-items:center;justify-content:center;padding:13px 22px;border-radius:10px;font-size:16px;font-weight:600;text-decoration:none;border:1px solid transparent;cursor:pointer;font-family:inherit}
+.btn-primary{background:var(--frame);color:#fff}
+.btn-primary:hover{background:var(--frame-dark)}
+.btn-ghost{background:transparent;color:var(--ink);border-color:var(--rule)}
+.btn-ghost:hover{border-color:var(--ink)}
+.note{margin:16px 0 0;font-size:14px;color:var(--ink-2)}
+
+.stage{position:relative;aspect-ratio:16/10;background:var(--screen);border-radius:14px;overflow:hidden;box-shadow:0 26px 60px -32px rgba(16,19,25,.6)}
+.mock{position:absolute;inset:0}
+.mock .menubar{position:absolute;left:0;right:0;top:0;height:22px;background:#1B2029;display:flex;align-items:center;gap:8px;padding:0 12px}
+.mock .menubar i{width:22px;height:5px;border-radius:3px;background:#333A46}
+.mock .menubar i:first-child{background:#4A5262}
+.mock .win{position:absolute;left:9%;top:16%;width:56%;height:66%;background:#191E26;border-radius:10px;border:1px solid #262C37;padding:14px}
+.mock .win b{display:inline-block;width:8px;height:8px;border-radius:50%;background:#333A46;margin-right:5px}
+.mock .lines{margin-top:16px;display:grid;gap:10px}
+.mock .lines span{display:block;height:7px;border-radius:4px;background:#2A313C}
+.mock .lines span:nth-child(2){width:82%}
+.mock .lines span:nth-child(3){width:64%}
+.mock .lines span:nth-child(4){width:74%}
+.mock .side{position:absolute;right:8%;top:22%;width:20%;height:44%;border-radius:10px;background:#151A21;border:1px solid #262C37}
+
+.frame{position:absolute;left:0;top:0;border:1.5px solid var(--frame);box-shadow:0 0 0 2400px rgba(8,10,14,.52);cursor:move;touch-action:none}
+.frame.rec{border-color:var(--rec);box-shadow:0 0 0 2400px rgba(8,10,14,.52)}
+.handle{position:absolute;width:11px;height:11px;background:#fff;border:1.5px solid var(--frame);border-radius:2px}
+.handle[data-dir="nw"]{left:-6px;top:-6px;cursor:nwse-resize}
+.handle[data-dir="n"]{left:calc(50% - 6px);top:-6px;cursor:ns-resize}
+.handle[data-dir="ne"]{right:-6px;top:-6px;cursor:nesw-resize}
+.handle[data-dir="e"]{right:-6px;top:calc(50% - 6px);cursor:ew-resize}
+.handle[data-dir="se"]{right:-6px;bottom:-6px;cursor:nwse-resize}
+.handle[data-dir="s"]{left:calc(50% - 6px);bottom:-6px;cursor:ns-resize}
+.handle[data-dir="sw"]{left:-6px;bottom:-6px;cursor:nesw-resize}
+.handle[data-dir="w"]{left:-6px;top:calc(50% - 6px);cursor:ew-resize}
+.frame.rec .handle{display:none}
+.readout{position:absolute;left:6px;top:6px;font:600 12px/1 var(--mono);background:var(--frame);color:#fff;padding:4px 7px;border-radius:4px;white-space:nowrap}
+.frame.rec .readout{display:none}
+.tools{position:absolute;left:50%;bottom:8px;transform:translateX(-50%);display:flex;gap:2px;background:rgba(255,255,255,.96);border-radius:9px;padding:4px;box-shadow:0 10px 22px -10px rgba(0,0,0,.6);font-size:12px;color:var(--ink);white-space:nowrap}
+.tools span{padding:4px 8px;border-radius:6px}
+.tools span.on{background:var(--frame);color:#fff}
+.frame.rec .tools{display:none}
+.frame.small .tools{display:none}
+.rec-badge{position:absolute;left:6px;top:6px;display:none;align-items:center;gap:6px;font:600 12px/1 var(--mono);background:var(--rec);color:#fff;padding:4px 8px;border-radius:4px}
+.frame.rec .rec-badge{display:inline-flex}
+.rec-badge i{width:7px;height:7px;border-radius:50%;background:#fff}
+
+.stage-ctl{display:flex;flex-wrap:wrap;align-items:center;gap:14px;margin-top:14px}
+.stage-ctl button{background:transparent;border:1px solid var(--rule);border-radius:8px;padding:8px 14px;font-size:14px;font-family:inherit;color:var(--ink);cursor:pointer}
+.stage-ctl button:hover{border-color:var(--ink)}
+.stage-ctl button[aria-pressed="true"]{border-color:var(--rec);color:var(--rec)}
+.stage-ctl .hint{font-size:14px;color:var(--ink-2)}
+
+.keys{display:grid;grid-template-columns:1fr 1fr;border-top:1px solid var(--rule);border-bottom:1px solid var(--rule)}
+.key{display:flex;gap:22px;align-items:flex-start;padding:36px 0}
+.key + .key{border-left:1px solid var(--rule);padding-left:44px}
+.caps{display:flex;gap:6px;flex:none}
+.cap{min-width:46px;height:46px;display:grid;place-items:center;background:#fff;border:1px solid var(--ink);border-bottom-width:3px;border-radius:9px;font-weight:700;font-size:18px}
+.key h3{margin:0 0 6px;font-size:19px}
+.key p{margin:0;color:var(--ink-2);font-size:16px}
+
+section{padding:76px 0}
+h2{font-size:30px;line-height:1.3;font-weight:800;margin:0 0 10px}
+.sub{margin:0 0 36px;color:var(--ink-2)}
+.dl{display:grid;grid-template-columns:230px 1fr}
+.dl dt{font-weight:700;padding:22px 0;border-top:1px solid var(--rule)}
+.dl dd{margin:0;padding:22px 0;border-top:1px solid var(--rule);color:var(--ink-2)}
+.dl dt:last-of-type,.dl dd:last-of-type{border-bottom:1px solid var(--rule)}
+
+.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:36px;counter-reset:step}
+.step{counter-increment:step;padding-top:18px;border-top:2px solid var(--ink)}
+.step::before{content:counter(step);display:block;font:700 15px/1 var(--mono);color:var(--frame);margin-bottom:10px}
+.step h3{margin:0 0 6px;font-size:18px}
+.step p{margin:0;color:var(--ink-2);font-size:16px}
+.step code{display:block;margin-top:10px;font:500 12px/1.6 var(--mono);background:#fff;border:1px solid var(--rule);border-radius:8px;padding:8px 10px;white-space:pre;overflow-x:auto;color:var(--ink)}
+
+.planned ul{list-style:none;padding:0;margin:0;display:flex;flex-wrap:wrap;gap:10px}
+.planned li{border:1px dashed var(--rule);border-radius:999px;padding:6px 16px;font-size:15px;color:var(--ink-2)}
+
+.gets{border-top:1px solid var(--rule)}
+.get{display:grid;grid-template-columns:1fr auto;gap:24px;align-items:center;padding:26px 0;border-bottom:1px solid var(--rule)}
+.get h3{margin:0 0 4px;font-size:19px}
+.get p{margin:0;color:var(--ink-2);font-size:15px}
+.get .file{font:500 13px/1.6 var(--mono);color:var(--ink-2)}
+.get .links{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.get .mirror{font-size:14px;color:var(--ink-2)}
+
+footer{border-top:1px solid var(--rule);padding:34px 0 56px;color:var(--ink-2);font-size:15px}
+footer .row{display:flex;flex-wrap:wrap;gap:10px 28px;align-items:center}
+footer a{color:var(--ink-2)}
+footer a:hover{color:var(--ink)}
+
+@media (max-width:920px){
+  .hero{grid-template-columns:1fr;gap:40px;padding:32px 0 56px}
+  .keys{grid-template-columns:1fr}
+  .key + .key{border-left:0;padding-left:0;border-top:1px solid var(--rule)}
+  .steps{grid-template-columns:1fr;gap:28px}
+  .dl{grid-template-columns:1fr}
+  .dl dt{padding-bottom:0;border-top:1px solid var(--rule)}
+  .dl dd{padding-top:6px;border-top:0}
+  section{padding:56px 0}
+  .get{grid-template-columns:1fr}
+}
+@media (max-width:560px){
+  .top nav{gap:16px;font-size:14px}
+  .wrap{padding:0 20px}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <a class="mark" href="/">
+      <svg viewBox="0 0 24 24" fill="none" stroke="#2456F0" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 9V5h4M20 9V5h-4M4 15v4h4M20 15v4h-4"/></svg>
+      Xshot
+    </a>
+    <nav>
+      <a href="#features">功能</a>
+      <a href="#install">安装</a>
+      <a href="#download">下载</a>
+      <a href="https://github.com/dmkf/Xshot2.0">GitHub</a>
+    </nav>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div>
+        <h1>按下 ⌥A，<span class="br">框住你要的那一块</span></h1>
+        <p class="lede">Xshot 是 macOS 原生的截图与录屏工具。截图后可以直接画线、加形状、写备注、涂抹关键信息；录屏先选框，确认后手动开始，导出 MP4 或 GIF。</p>
+        <div class="actions">
+          <a class="btn btn-primary" href="https://github.com/dmkf/Xshot2.0/releases/latest/download/Xshot-0.1.0-AppleSilicon.dmg">下载 Apple 芯片版</a>
+          <a class="btn btn-ghost" href="https://github.com/dmkf/Xshot2.0/releases/latest/download/Xshot-0.1.0-Intel.dmg">下载 Intel 版</a>
+        </div>
+        <p class="note">需要 macOS 14 或更高版本。两个安装包功能相同，按处理器选择。</p>
+      </div>
+      <div>
+        <div class="stage" id="stage">
+          <div class="mock" aria-hidden="true">
+            <div class="menubar"><i></i><i></i><i></i></div>
+            <div class="win"><b></b><b></b><b></b><div class="lines"><span></span><span></span><span></span><span></span></div></div>
+            <div class="side"></div>
+          </div>
+          <div class="frame" id="frame" tabindex="0" aria-label="可以拖动的选区演示">
+            <span class="readout" id="readout">0 × 0</span>
+            <span class="rec-badge"><i></i><span id="recTime">00:00</span></span>
+            <span class="tools" id="tools"><span class="on">形状</span><span>直线</span><span>箭头</span><span>文字</span><span>画笔</span></span>
+            <span class="handle" data-dir="nw"></span>
+            <span class="handle" data-dir="n"></span>
+            <span class="handle" data-dir="ne"></span>
+            <span class="handle" data-dir="e"></span>
+            <span class="handle" data-dir="se"></span>
+            <span class="handle" data-dir="s"></span>
+            <span class="handle" data-dir="sw"></span>
+            <span class="handle" data-dir="w"></span>
+          </div>
+        </div>
+        <div class="stage-ctl">
+          <button type="button" id="recToggle" aria-pressed="false">预览录制边框</button>
+          <span class="hint">拖选框可以移动，拖手柄可以缩放，方向键可以微调。</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="keys" aria-label="快捷键">
+      <div class="key">
+        <div class="caps"><span class="cap">⌥</span><span class="cap">A</span></div>
+        <div>
+          <h3>截图</h3>
+          <p>拖选区域后直接标注，再按一次 ⌥A、双击选区或点「完成」结束。</p>
+        </div>
+      </div>
+      <div class="key">
+        <div class="caps"><span class="cap">⌥</span><span class="cap">W</span></div>
+        <div>
+          <h3>录屏</h3>
+          <p>先选框，点「开始录制」或再按一次 ⌥W 开始；录制中再按一次结束。</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="features">
+      <h2>功能</h2>
+      <p class="sub">都是日常截图和录屏里真正会用到的动作。</p>
+      <dl class="dl">
+        <dt>截图标注</dt>
+        <dd>直线、箭头、矩形、圆角矩形、椭圆、气泡、文字备注和画笔涂抹。线条和画笔可以调粗细和颜色，文字可以选字体、字号和颜色，上次用的设置会自动记住。</dd>
+        <dt>录屏</dt>
+        <dd>选好区域后手动开始，录制时用红色边框标出范围，边框不会被录进视频。导出 MP4（可选系统声音）或 GIF。</dd>
+        <dt>选区可以慢慢调</dt>
+        <dd>拖边框移动，拖四角和四边的手柄缩放，方向键微调，按住 Shift 加快。</dd>
+        <dt>远程桌面也能用</dt>
+        <dd>不必按住鼠标拖：在两个对角各点一次，或者把光标移到每个角上各按一次空格。</dd>
+        <dt>保存</dt>
+        <dd>文件默认存到桌面的 xshot 目录，可以在设置里改。截图可以同时复制到剪贴板。</dd>
+      </dl>
+    </section>
+
+    <section id="install">
+      <h2>安装与授权</h2>
+      <p class="sub">第一次打开需要多走两步，因为应用没有经过 Apple 公证。</p>
+      <div class="steps">
+        <div class="step">
+          <h3>拖进应用程序</h3>
+          <p>打开 DMG，把 Xshot.app 拖到 Applications 文件夹。</p>
+        </div>
+        <div class="step">
+          <h3>首次打开</h3>
+          <p>右键 Xshot.app 选「打开」。如果仍然被拦，在终端执行下面这行命令再打开。</p>
+          <code>sudo xattr -dr com.apple.quarantine \
+/Applications/Xshot.app</code>
+        </div>
+        <div class="step">
+          <h3>授权屏幕录制</h3>
+          <p>在系统设置的「录屏与系统录音」里勾选 Xshot，然后退出并重新打开。</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="planned">
+      <h2>还在路上</h2>
+      <p class="sub">这些功能还没有实现，现在下载的版本里没有。</p>
+      <ul>
+        <li>AI 图片编辑</li>
+        <li>麦克风录音</li>
+        <li>作品列表</li>
+        <li>开机自动启动</li>
+      </ul>
+    </section>
+
+    <section id="download">
+      <h2>下载</h2>
+      <p class="sub">版本 0.1.0，需要 macOS 14 或更高版本。所有版本都发布在 GitHub Releases。</p>
+      <div class="gets">
+        <div class="get">
+          <div>
+            <h3>Apple 芯片</h3>
+            <p>适用于 M1、M2、M3、M4 等处理器。</p>
+            <p class="file">Xshot-0.1.0-AppleSilicon.dmg</p>
+          </div>
+          <div class="links">
+            <a class="btn btn-primary" href="https://github.com/dmkf/Xshot2.0/releases/latest/download/Xshot-0.1.0-AppleSilicon.dmg">下载</a>
+            <a class="mirror" href="/download/Xshot-0.1.0-AppleSilicon.dmg">站内直链</a>
+          </div>
+        </div>
+        <div class="get">
+          <div>
+            <h3>Intel</h3>
+            <p>适用于 Intel 处理器的 Mac。</p>
+            <p class="file">Xshot-0.1.0-Intel.dmg</p>
+          </div>
+          <div class="links">
+            <a class="btn btn-primary" href="https://github.com/dmkf/Xshot2.0/releases/latest/download/Xshot-0.1.0-Intel.dmg">下载</a>
+            <a class="mirror" href="/download/Xshot-0.1.0-Intel.dmg">站内直链</a>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="row">
+      <span>开发者 熊志勇（xiong）</span>
+      <a href="https://github.com/dmkf/Xshot2.0">GitHub</a>
+      <a href="https://github.com/dmkf/Xshot2.0/releases">更新记录</a>
+      <span>© 2026 Xshot</span>
+    </div>
+  </footer>
+</div>
+
+<script>
+(function () {
+  var stage = document.getElementById('stage');
+  var frame = document.getElementById('frame');
+  var readout = document.getElementById('readout');
+  var recToggle = document.getElementById('recToggle');
+  var recTime = document.getElementById('recTime');
+  var SCREEN_W = 2560;
+  var MIN_W = 80;
+  var MIN_H = 56;
+  var box = { x: 0, y: 0, w: 0, h: 0 };
+  var drag = null;
+  var recording = false;
+  var timer = null;
+  var seconds = 0;
+
+  function clampBox() {
+    var r = stage.getBoundingClientRect();
+    box.w = Math.min(Math.max(box.w, MIN_W), r.width);
+    box.h = Math.min(Math.max(box.h, MIN_H), r.height);
+    box.x = Math.min(Math.max(box.x, 0), r.width - box.w);
+    box.y = Math.min(Math.max(box.y, 0), r.height - box.h);
+  }
+
+  function render() {
+    frame.style.left = box.x + 'px';
+    frame.style.top = box.y + 'px';
+    frame.style.width = box.w + 'px';
+    frame.style.height = box.h + 'px';
+    var r = stage.getBoundingClientRect();
+    var k = SCREEN_W / r.width;
+    readout.textContent = Math.round(box.w * k) + ' × ' + Math.round(box.h * k);
+    frame.classList.toggle('small', !(box.w > 240 && box.h > 96));
+  }
+
+  function reset() {
+    var r = stage.getBoundingClientRect();
+    box.w = Math.round(r.width * 0.56);
+    box.h = Math.round(r.height * 0.5);
+    box.x = Math.round((r.width - box.w) / 2);
+    box.y = Math.round((r.height - box.h) / 2);
+    clampBox();
+    render();
+  }
+
+  frame.addEventListener('pointerdown', function (e) {
+    if (recording) { return; }
+    var handle = e.target.closest('.handle');
+    drag = { mode: handle ? handle.getAttribute('data-dir') : 'move', sx: e.clientX, sy: e.clientY, start: { x: box.x, y: box.y, w: box.w, h: box.h } };
+    try { frame.setPointerCapture(e.pointerId); } catch (error) {}
+    e.preventDefault();
+  });
+
+  frame.addEventListener('pointermove', function (e) {
+    if (!drag) { return; }
+    var dx = e.clientX - drag.sx;
+    var dy = e.clientY - drag.sy;
+    var s = drag.start;
+    if (drag.mode === 'move') {
+      box.x = s.x + dx;
+      box.y = s.y + dy;
+    } else {
+      var x = s.x, y = s.y, w = s.w, h = s.h;
+      if (drag.mode.indexOf('e') !== -1) { w = s.w + dx; }
+      if (drag.mode.indexOf('s') !== -1) { h = s.h + dy; }
+      if (drag.mode.indexOf('w') !== -1) { x = s.x + dx; w = s.w - dx; }
+      if (drag.mode.indexOf('n') !== -1) { y = s.y + dy; h = s.h - dy; }
+      if (w < MIN_W) { if (drag.mode.indexOf('w') !== -1) { x = s.x + (s.w - MIN_W); } w = MIN_W; }
+      if (h < MIN_H) { if (drag.mode.indexOf('n') !== -1) { y = s.y + (s.h - MIN_H); } h = MIN_H; }
+      box = { x: x, y: y, w: w, h: h };
+    }
+    clampBox();
+    render();
+  });
+
+  function endDrag(e) {
+    if (!drag) { return; }
+    drag = null;
+    try { frame.releasePointerCapture(e.pointerId); } catch (error) {}
+  }
+  frame.addEventListener('pointerup', endDrag);
+  frame.addEventListener('pointercancel', endDrag);
+
+  frame.addEventListener('keydown', function (e) {
+    var step = e.shiftKey ? 10 : 1;
+    if (e.key === 'ArrowLeft') { box.x -= step; }
+    else if (e.key === 'ArrowRight') { box.x += step; }
+    else if (e.key === 'ArrowUp') { box.y -= step; }
+    else if (e.key === 'ArrowDown') { box.y += step; }
+    else { return; }
+    clampBox();
+    render();
+    e.preventDefault();
+  });
+
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+
+  recToggle.addEventListener('click', function () {
+    recording = !recording;
+    frame.classList.toggle('rec', recording);
+    recToggle.setAttribute('aria-pressed', String(recording));
+    recToggle.textContent = recording ? '停止预览' : '预览录制边框';
+    if (recording) {
+      seconds = 0;
+      recTime.textContent = '00:00';
+      timer = setInterval(function () {
+        seconds += 1;
+        recTime.textContent = pad(Math.floor(seconds / 60)) + ':' + pad(seconds % 60);
+      }, 1000);
+    } else {
+      clearInterval(timer);
+      timer = null;
+    }
+  });
+
+  window.addEventListener('resize', function () {
+    clampBox();
+    render();
+  });
+
+  reset();
+})();
+</script>
+</body>
+</html>

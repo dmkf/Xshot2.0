@@ -25,6 +25,22 @@ struct SettingsView: View {
                 Text(model.status).font(.caption).foregroundStyle(.secondary).lineLimit(2)
             }
             Form {
+                Section("通用") {
+                    Toggle("开机自动启动", isOn: Binding(
+                        get: { model.launchAtLogin },
+                        set: { model.setLaunchAtLogin($0) }
+                    ))
+                    if model.loginItemNeedsApproval {
+                        HStack {
+                            Text("系统还没有允许 Xshot 在登录时启动。")
+                                .font(.caption).foregroundStyle(.secondary)
+                            Spacer()
+                            Button("打开登录项设置") { model.openLoginItemsSettings() }
+                        }
+                    }
+                    Text("开启后开机不再自动弹出设置窗口，可以从菜单栏图标打开。建议把 Xshot 放在应用程序文件夹，移动位置后需要重新设置。")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
                 Section("录屏") {
                     Picker("录制范围", selection: $model.area) {
                         ForEach(RecordingArea.allCases) { value in Text(value.rawValue).tag(value) }

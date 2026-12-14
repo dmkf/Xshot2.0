@@ -1,5 +1,6 @@
 import AppKit
 import ApplicationServices
+import ServiceManagement
 import SwiftUI
 
 enum OutputFormat: String, CaseIterable, Identifiable {
@@ -27,6 +28,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, ObservableObject {
     @Published var screenPermission = false
     @Published var shortcutStatus = "未注册"
     @Published var hasPendingScreenshot = false
+    @Published var launchAtLogin = false
+    @Published var loginItemNeedsApproval = false
 
     private let store = OutputStore()
     private let hotKeys = HotKeyManager()
@@ -63,7 +66,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, ObservableObject {
             shortcutStatus = error.localizedDescription
             showError(error)
         }
-        showSettings()
+        if !launchAtLogin { showSettings() }
     }
 
     func applicationWillTerminate(_ notification: Notification) {
@@ -97,6 +100,40 @@ final class AppDelegate: NSObject, NSApplicationDelegate, ObservableObject {
     func refreshStatus() {
         screenPermission = CGPreflightScreenCaptureAccess()
         outputPath = store.displayPath
+        refreshLoginItem()
+    }
+
+    func refreshLoginItem() {
+        let status = SMAppService.mainApp.status
+        launchAtLogin = status == .enabled
+        loginItemNeedsApproval = status == .requiresApproval
+    }
+
+    func setLaunchAtLogin(_ enabled: Bool) {
+        do {
+            if enabled {
+                try SMAppService.mainApp.register()
+            } else {
+                try SMAppService.mainApp.unregister()
+            }
+        } catch {
+            refreshLoginItem()
+            status = "设置开机启动失败"
+            showError(XshotError.message("设置开机启动失败：\(error.localizedDescription)"))
+            return
+        }
+        refreshLoginItem()
+        if enabled && loginItemNeedsApproval {
+            status = "请在系统设置的登录项中允许 Xshot"
+        } else {
+            status = launchAtLogin ? "已开启开机启动" : "已关闭开机启动"
+        }
+    }
+
+    func openLoginItemsSettings() {
+        if let url = URL(string: "x-apple.systempreferences:com.apple.LoginItems-Settings.extension") {
+            NSWorkspace.shared.open(url)
+        }
     }
 
     func requestScreenPermission() {
